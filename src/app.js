@@ -11,10 +11,38 @@ const THEMES=[
  {a:'#FF8A1F',b:'#E5446D',t:'#fff',s:'rgba(16,21,39,.35)'},
  {a:'#0FA3A3',b:'#101527',t:'#fff',s:'rgba(0,0,0,.3)'},
  {a:'#E5446D',b:'#2a1240',t:'#fff',s:'rgba(0,0,0,.3)'},
- {a:'#EEF1F7',b:'#C9D0E0',t:'#101527',s:'rgba(255,255,255,.5)'}];
+ {a:'#EEF1F7',b:'#C9D0E0',t:'#101527',s:'rgba(255,255,255,.5)'},
+ {a:'#542E91',b:'#E14E79',t:'#fff',s:'rgba(0,0,0,.28)'},
+ {a:'#153B50',b:'#36A3A0',t:'#fff',s:'rgba(0,0,0,.28)'},
+ {a:'#F6C453',b:'#F08A5D',t:'#241B2F',s:'rgba(255,255,255,.35)'},
+ {a:'#17223B',b:'#263859',t:'#F7F7F7',s:'rgba(0,0,0,.3)'}];
 const FONT=s=>`800 ${s}px system-ui,"Segoe UI",Roboto,sans-serif`;
 const S={raf:0,playing:false,amp:0,voiceUrl:null,cats:[],voices:[],stop:null};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+
+// ---------- project autosave ----------
+const PROJECT_KEY='reelmaker.project.v2';
+function saveProject(){
+  const project={};
+  ['sceneText','vmode','voice','theme','anim','dur','handle','resolution','textPosition','showHandle','voiceonly'].forEach(id=>{
+    const el=$(id);if(!el)return;
+    project[id]=el.type==='checkbox'?el.checked:el.value;
+  });
+  try{localStorage.setItem(PROJECT_KEY,JSON.stringify(project))}
+  catch(e){$('status').textContent='Project settings could not be saved. Your current export can still continue.'}
+}
+function restoreProject(){
+  try{
+    const p=JSON.parse(localStorage.getItem(PROJECT_KEY)||'{}');
+    Object.entries(p).forEach(([id,value])=>{
+      const el=$(id);if(!el)return;
+      if(el.type==='checkbox')el.checked=!!value;
+      else if(value!=null)el.value=String(value);
+    });
+  }catch(e){}
+  modeUI();voUI();
+}
 
 /* ---------- cat photos ---------- */
 const isNative=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
@@ -145,7 +173,8 @@ function draw(i,el,est,t,list,amp){
   gr.addColorStop(0,th.a);gr.addColorStop(1,th.b);g.fillStyle=gr;g.fillRect(0,0,W,H);
   g.fillStyle=th.s;
   for(let k=0;k<3;k++){g.beginPath();g.arc(W*(.2+.3*k)+Math.sin(t*.6+k)*60,H*(.25+.25*k)+Math.cos(t*.5+k)*80,150+k*30,0,7);g.fill()}
-  const {size,L}=fit(line,H*.34),lh=size*1.22,y0=H*.27-(L.length*lh)/2+size*.9;
+  const {size,L}=fit(line,H*.34),lh=size*1.22,pos=$('textPosition')?.value||'center';
+  const anchor=pos==='top'?H*.16:pos==='bottom'?H*.48:H*.27,y0=anchor-(L.length*lh)/2+size*.9;
   const nW=L.reduce((n,l)=>n+l.length,0),vis=Math.floor(Math.min(1,p/.7)*line.length);
   g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle=th.t;g.font=FONT(size);
   let wi=0,ci=0;const sY=(1-ease(p/.25))*80,sA=ease(p/.2);
@@ -165,7 +194,7 @@ function draw(i,el,est,t,list,amp){
   g.fillStyle='rgba(255,255,255,.35)';g.fillRect(40,56,W-80,8);
   g.fillStyle=th.t;g.fillRect(40,56,(W-80)*Math.min(1,(i+p)/list.length),8);
   g.font='700 30px system-ui,sans-serif';g.textAlign='center';g.globalAlpha=.85;
-  g.fillText($('handle').value,W/2,H-60);g.globalAlpha=1;
+  if($('showHandle')?.checked){g.fillText($('handle').value,W/2,H-60)}g.globalAlpha=1;
 }
 function redraw(){if(!S.cats.length)$('thumbs').textContent='No cat photos loaded yet. Use “Add more cat photos” below.';if(!S.playing)draw(0,.9,3,.9,scenes().length?scenes():[' '],0)}
 
@@ -328,11 +357,26 @@ $('voicefile').onchange=e=>{
   a.onloadedmetadata=()=>{const n=scenes().length||1;$('dur').value=Math.max(1.5,Math.min(8,+(a.duration/n).toFixed(1)));$('status').textContent='Voice file loaded. Scene length set to '+$('dur').value+' seconds to fit it. Press Preview.'};
 };
 
-async function saveNative(blob,ext){
+async function blobToBase64(blob){
+  return await new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onload=()=>resolve(String(fr.result).split(',')[1]||'');
+    fr.onerror=()=>reject(new Error('Could not read the exported video.'));
+    fr.readAsDataURL(blob);
+  });
+}
+async function saveNativeToDevice(blob,ext){
+  const plugin=window.Capacitor?.Plugins?.ReelExport;
+  if(!plugin?.saveToGallery)throw new Error('Device gallery saving is unavailable in this build. Install the latest APK.');
+  const data=await blobToBase64(blob);
+  const result=await plugin.saveToGallery({data,fileName:'reel-'+Date.now()+'.'+ext,mimeType:blob.type||('video/'+ext)});
+  return result?.uri||'';
+}
+async function shareNative(blob,ext){
   const {Filesystem,Share}=window.Capacitor.Plugins;
-  const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)});
-  const res=await Filesystem.writeFile({path:'reel-'+Date.now()+'.'+ext,data:b64,directory:'CACHE'});
-  await Share.share({title:'My reel',url:res.uri,dialogTitle:'Save or share your reel'});
+  const data=await blobToBase64(blob);
+  const res=await Filesystem.writeFile({path:'reel-'+Date.now()+'.'+ext,data,directory:'CACHE'});
+  await Share.share({title:'My reel',text:'Created with Reel Maker',url:res.uri,dialogTitle:'Share your reel'});
 }
 
 /* ---------- export ---------- */
@@ -340,6 +384,8 @@ window.addEventListener('error',e=>{$('status').textContent='Error: '+e.message}
 $('rec').onclick=async()=>{
   const st=$('status'),btn=$('rec'),out=$('out'),mode=$('vmode').value;
   out.innerHTML='';
+  if(btn.disabled)return;
+  if(scenes().length>24){st.textContent='For a stable export, use 24 scenes or fewer. Split longer reels into two exports.';return}
   if(!window.MediaRecorder||!cv.captureStream){st.textContent=isNative()?'Video export isn’t available on this device. Update “Android System WebView” and “Google Chrome” in the Play Store, then try again.':'This browser can’t export video. Open the app in Chrome or Edge.';return}
   if(mode==='mic'&&!S.voiceUrl){st.textContent='Record your voice first, then export.';return}
   if(mode==='tts'&&!ttsAvailable()){st.textContent='No computer voice found on this device. Turn on Google Text-to-Speech in Android Settings, or pick “My own voice”.';return}
@@ -349,7 +395,7 @@ $('rec').onclick=async()=>{
   try{
     const exportSettings=getExportSettings($('resolution').value);
     W=exportSettings.width;H=exportSettings.height;cv.width=W;cv.height=H;redraw();
-    const stream=cv.captureStream(30),mf=VO()?null:$('music').files[0];let ctx,dest;
+    const stream=cv.captureStream(24),mf=VO()?null:$('music').files[0];let ctx,dest;
     if(mode==='tts'&&!cleanVoice()){
       const md=navigator.mediaDevices;
       if(md&&md.getDisplayMedia){
@@ -372,7 +418,7 @@ $('rec').onclick=async()=>{
     const mime=getSupportedMimeType(MediaRecorder);
     const isMp4=mime.includes('mp4');
     const srcNote=(VO()?'Voice only is on. ':'')+(mode==='tts'?(cleanVoice()?'Voice: clean, no microphone. ':'Voice: recorded through the microphone, so it may pick up noise. '):mode==='mic'?'Voice: your recording'+(VO()?' (noise removed). ':'. '):'No voice. ');
-    st.textContent=srcNote+(isMp4?'Recording as H.264 MP4, ready for Instagram. ':(isNative()?'This device can’t make Instagram-ready MP4, so this will be WebM. ':'This browser can’t make Instagram-ready MP4, so this will be WebM. '))+(isNative()?'Keep the app open on this screen.':'Keep this tab open and visible.');
+    st.textContent=srcNote+'Export optimized for Android stability at 24 fps. '+(isMp4?'Recording as H.264 MP4, ready for Instagram. ':(isNative()?'This device can’t make Instagram-ready MP4, so this will be WebM. ':'This browser can’t make Instagram-ready MP4, so this will be WebM. '))+(isNative()?'Keep the app open on this screen.':'Keep this tab open and visible.');
     const rec=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:exportSettings.videoBitsPerSecond,audioBitsPerSecond:exportSettings.audioBitsPerSecond}),chunks=[];
     rec.ondataavailable=e=>e.data&&e.data.size&&chunks.push(e.data);
     rec.onerror=e=>{st.textContent='Recording failed: '+(e.error&&e.error.message||'unknown error');btn.disabled=false};
@@ -386,12 +432,21 @@ $('rec').onclick=async()=>{
       const url=URL.createObjectURL(blob);
       out.innerHTML='<video controls playsinline src="'+url+'" style="width:100%;max-width:240px;border-radius:12px;margin-top:12px"></video><p><a id="dl" href="'+url+'" download="reel.'+ext+'">Download reel.'+ext+'</a></p>';
       if(isNative()){
-        const sb=document.createElement('button');sb.type='button';sb.className='go';sb.textContent='Save or share reel';
-        sb.onclick=()=>saveNative(blob,ext).catch(e=>{st.textContent='Couldn’t save: '+e.message});
-        out.appendChild(sb);$('dl').hidden=true;
-      }else{try{$('dl').click()}catch(e){}}
+        const localBtn=document.createElement('button');localBtn.type='button';localBtn.className='go';localBtn.textContent='Save to device';
+        localBtn.onclick=async()=>{localBtn.disabled=true;try{await saveNativeToDevice(blob,ext);st.textContent='Saved to your device: Movies / Reel Maker.'}catch(e){st.textContent='Couldn’t save to device: '+e.message}finally{localBtn.disabled=false}};
+        const shareBtn=document.createElement('button');shareBtn.type='button';shareBtn.className='mic';shareBtn.textContent='Share reel';
+        shareBtn.onclick=async()=>{shareBtn.disabled=true;try{await shareNative(blob,ext);st.textContent='Share sheet opened.'}catch(e){st.textContent='Couldn’t share: '+e.message}finally{shareBtn.disabled=false}};
+        out.append(localBtn,shareBtn);$('dl').hidden=true;
+      }else{
+        const shareBtn=document.createElement('button');shareBtn.type='button';shareBtn.className='mic';shareBtn.textContent='Share reel';
+        shareBtn.onclick=async()=>{
+          try{const file=new File([blob],'reel.'+ext,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:'My reel'});else st.textContent='Sharing files is not supported here. Use Download reel.'+ext+' instead.'}
+          catch(e){if(e.name!=='AbortError')st.textContent='Couldn’t share: '+e.message}
+        };
+        out.appendChild(shareBtn);try{$('dl').click()}catch(e){}
+      }
       btn.disabled=false;
-      st.innerHTML=isNative()?'Done. Tap “Save or share reel” to keep it.':'Done. If the download didn’t start, use the link below.'+(ext==='webm'?' MP4 encoding is not supported by this browser/device; WebM was exported instead.':'');
+      st.textContent=isNative()?'Your reel is ready. Choose Save to device or Share reel.':'Your reel is ready. Download it or use Share reel.'+(ext==='webm'?' Exported as WebM because MP4 encoding is unavailable on this device.':'');
     };
     rec.start(250);
     play({ctx,dest,onEnd:()=>setTimeout(()=>rec.stop(),400),onAbort:()=>{if(rec.state!=='inactive')rec.stop()}});
@@ -402,5 +457,11 @@ $('rec').onclick=async()=>{
 
 $('resolution').addEventListener('change',applyResolution);
 ['sceneText','theme','anim','handle'].forEach(id=>['input','change','keyup'].forEach(ev=>$(id).addEventListener(ev,()=>{if(S.playing&&!S.raf)S.playing=false;redraw()})));
+restoreProject();
+['sceneText','vmode','voice','theme','anim','dur','handle','resolution','textPosition','showHandle','voiceonly'].forEach(id=>{
+  const el=$(id);if(!el)return;
+  ['input','change'].forEach(ev=>el.addEventListener(ev,saveProject));
+});
+window.addEventListener('pagehide',saveProject);
 applyResolution();
 if('serviceWorker'in navigator&&!isNative())navigator.serviceWorker.register('sw.js').catch(()=>{});
