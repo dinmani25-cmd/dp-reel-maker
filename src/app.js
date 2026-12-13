@@ -51,8 +51,8 @@ function addCat(src,mouth,mx,name,user,expression='neutral'){
   S.cats.push({img,src,mouth,mx,name,on:true,user:!!user,expression:EXPRESSIONS[expression]?expression:'neutral'});renderThumbs();
 }
 function saveUser(){
-  try{localStorage.setItem('reelmaker.cats',JSON.stringify(S.cats.filter(c=>c.user).map(c=>({src:c.src,mouth:c.mouth,mx:c.mx,name:c.name,expression:c.expression}))))}
-  catch(e){$('status').textContent='This photo works now but couldn’t be saved for next time (storage full).'}
+  // Uploaded photos are session-only. Never write user images to localStorage.
+  try{localStorage.removeItem('reelmaker.cats')}catch(e){}
   try{localStorage.setItem('reelmaker.expressions',JSON.stringify(Object.fromEntries(S.cats.filter(c=>!c.user).map(c=>[c.name,c.expression]))))}catch(e){}
 }
 function renderThumbs(){
@@ -72,8 +72,9 @@ function renderThumbs(){
   });
 }
 let savedExpressions={};try{savedExpressions=JSON.parse(localStorage.getItem('reelmaker.expressions')||'{}')}catch(e){}
+try{localStorage.removeItem('reelmaker.cats')}catch(e){}
 DEFAULT_CATS.forEach(c=>addCat(c.src,c.mouth,c.mx,c.name,false,savedExpressions[c.name]||c.expression||'neutral'));
-try{JSON.parse(localStorage.getItem('reelmaker.cats')||'[]').forEach(c=>addCat(c.src,c.mouth,c.mx,c.name,true,c.expression||'neutral'))}catch(e){}
+// User-added photos are intentionally not restored. Ask for a fresh photo each session.
 
 /* ---------- crop tool ---------- */
 const CR={img:null,cx:0,cy:0,zoom:1,mode:'move',mouth:null,queue:[],name:'',drag:null},cc=$('cropcv'),cg=cc.getContext('2d'),CZ=480;
