@@ -402,5 +402,5 @@ $('rec').onclick=async()=>{
 
 $('resolution').addEventListener('change',applyResolution);
 ['sceneText','theme','anim','handle'].forEach(id=>['input','change','keyup'].forEach(ev=>$(id).addEventListener(ev,()=>{if(S.playing&&!S.raf)S.playing=false;redraw()})));
-redraw();
+applyResolution();
 if('serviceWorker'in navigator&&!isNative())navigator.serviceWorker.register('sw.js').catch(()=>{});
