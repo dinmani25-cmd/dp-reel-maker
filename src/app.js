@@ -1,4 +1,3 @@
-import { DEFAULT_CATS } from './data/cats.js';
 import { denoiseBuffer } from './audio.js';
 import { ease, back } from './renderer.js';
 import { getSupportedMimeType, getExportSettings, validateExportBlob } from './export.js';
@@ -57,6 +56,13 @@ function saveUser(){
 }
 function renderThumbs(){
   const box=$('thumbs');box.innerHTML='';
+  if(!S.cats.length){
+    const prompt=document.createElement('p');
+    prompt.className='photo-empty';
+    prompt.textContent='No cat photo added. Tap “+ Add a photo” to choose one for this session.';
+    box.appendChild(prompt);
+    return;
+  }
   S.cats.forEach(c=>{
     const w=document.createElement('div');w.className='thw';
     const b=document.createElement('button');b.type='button';b.className='th';b.title=c.name;
@@ -71,10 +77,9 @@ function renderThumbs(){
     box.appendChild(w);
   });
 }
-let savedExpressions={};try{savedExpressions=JSON.parse(localStorage.getItem('reelmaker.expressions')||'{}')}catch(e){}
 try{localStorage.removeItem('reelmaker.cats')}catch(e){}
-DEFAULT_CATS.forEach(c=>addCat(c.src,c.mouth,c.mx,c.name,false,savedExpressions[c.name]||c.expression||'neutral'));
-// User-added photos are intentionally not restored. Ask for a fresh photo each session.
+try{localStorage.removeItem('reelmaker.expressions')}catch(e){}
+// Start with no cat images. The user chooses whether to add a photo for this session.
 
 /* ---------- crop tool ---------- */
 const CR={img:null,cx:0,cy:0,zoom:1,mode:'move',mouth:null,queue:[],name:'',drag:null},cc=$('cropcv'),cg=cc.getContext('2d'),CZ=480;
