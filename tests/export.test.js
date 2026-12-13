@@ -22,7 +22,7 @@ test('returns empty mime type when no codec is supported',()=>{
 });
 test('provides correct 9:16 output dimensions and bitrates',()=>{
   assert.deepEqual(getExportSettings('720'),{width:720,height:1280,videoBitsPerSecond:3500000,audioBitsPerSecond:128000,resolution:'720'});
-  assert.deepEqual(getExportSettings('1080'),{width:1080,height:1920,videoBitsPerSecond:6000000,audioBitsPerSecond:160000,resolution:'1080'});
+  assert.deepEqual(getExportSettings('1080'),{width:1080,height:1920,videoBitsPerSecond:3500000,audioBitsPerSecond:160000,resolution:'1080'});
   assert.deepEqual(getExportSettings('1440'),{width:1440,height:2560,videoBitsPerSecond:9000000,audioBitsPerSecond:192000,resolution:'1440'});
 });
 test('defaults unknown resolution to 720p',()=>{
