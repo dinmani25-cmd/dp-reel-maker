@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/export-crash-and-save-share]
   workflow_dispatch:
 
 jobs:
