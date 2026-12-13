@@ -37,7 +37,7 @@ Save this for tonight. Follow for more life tips.</textarea>
 
 <div class="row">
 <div><label for="theme">Look</label><select id="theme">
-<option value="0">Saffron dusk</option><option value="1">Deep teal</option><option value="2">Rose night</option><option value="3">Paper ink</option></select></div>
+<option value="0">Saffron dusk</option><option value="1">Deep teal</option><option value="2">Rose night</option><option value="3">Paper ink</option><option value="4">Berry pop</option><option value="5">Ocean mint</option><option value="6">Sunset glow</option><option value="7">Midnight</option></select></div>
 <div><label for="anim">Text animation</label><select id="anim">
 <option value="pop">Word pop</option><option value="slide">Slide up</option><option value="type">Typewriter</option></select></div>
 </div>
@@ -47,11 +47,15 @@ Save this for tonight. Follow for more life tips.</textarea>
 </div>
 <div class="row">
 <div><label for="resolution">Video resolution</label><select id="resolution">
-<option value="720">720p · 720 × 1280</option>
-<option value="1080" selected>1080p · 1080 × 1920</option>
+<option value="720" selected>720p · 720 × 1280 (recommended)</option>
+<option value="1080">1080p · 1080 × 1920</option>
 <option value="1440">1440p · 1440 × 2560</option>
 </select></div>
-<div class="resolution-note">Vertical 9:16 output. Higher resolutions need more memory and processing power.</div>
+<div class="resolution-note">Vertical 9:16. 720p is recommended for stable exports on Android; higher resolutions use more memory.</div>
+</div>
+<div class="row">
+<div><label for="textPosition">Text placement</label><select id="textPosition"><option value="top">Upper</option><option value="center" selected>Center</option><option value="bottom">Lower</option></select></div>
+<div><label class="chk"><input type="checkbox" id="showHandle" checked> Show creator handle</label></div>
 </div>
 <label class="chk"><input type="checkbox" id="voiceonly" checked> Voice only: mute background noise and music</label>
 <div class="hint" id="vohint"></div>
