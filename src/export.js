@@ -15,8 +15,8 @@ export function getSupportedMimeType(MediaRecorderCtor){
 export function getExportSettings(resolution='720'){
   const presets={
     '720':{width:720,height:1280,videoBitsPerSecond:3500000,audioBitsPerSecond:128000},
-    '1080':{width:1080,height:1920,videoBitsPerSecond:6000000,audioBitsPerSecond:160000},
-    '1440':{width:1440,height:2560,videoBitsPerSecond:9000000,audioBitsPerSecond:192000}
+    '1080':{width:1080,height:1920,videoBitsPerSecond:4500000,audioBitsPerSecond:160000},
+    '1440':{width:1440,height:2560,videoBitsPerSecond:6500000,audioBitsPerSecond:192000}
   };
   return {...(presets[String(resolution)]||presets['720']),resolution:String(resolution) in presets?String(resolution):'720'};
 }
